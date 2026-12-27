@@ -51,3 +51,7 @@ It also undoes NTFS fixups, merges extension records, and compares sequence numb
 ## Tests
 
 `python -m unittest`
+
+## License
+
+[MIT](LICENSE)
