@@ -36,7 +36,7 @@ def iso(ticks):
     return when.strftime("%Y-%m-%dT%H:%M:%S.%fZ") if when else ""
 
 
-@dataclass
+@dataclass(slots=True)
 class FileName:
     parent: int
     parent_seq: int
@@ -46,7 +46,7 @@ class FileName:
     name: str
 
 
-@dataclass
+@dataclass(slots=True)
 class Record:
     number: int
     sequence: int
@@ -134,6 +134,14 @@ def parse_record(raw, index):
     return rec
 
 
+def slim_down(rec):
+    """Keep only what is used later, because a big volume has millions of records."""
+    rec.names = [n for n in rec.names if n.namespace != 2] or rec.names  # short 8.3 names
+    for name, (size, data) in rec.streams.items():  # small files are stored inside the $MFT
+        if data and name != "Zone.Identifier":
+            rec.streams[name] = (size, data[:2])
+
+
 def detect_record_size(head):
     size = struct.unpack_from("<I", head, 28)[0] if head[:4] == b"FILE" and len(head) >= 32 else 0
     return size if size in (1024, 4096) else 1024
@@ -151,6 +159,8 @@ def load(path):
                 rec = parse_record(raw, index)
             except (ValueError, struct.error, IndexError):
                 rec, damaged = None, damaged + 1
+            if rec:
+                slim_down(rec)
             if rec and rec.base:
                 extensions.append(rec)
             elif rec:
