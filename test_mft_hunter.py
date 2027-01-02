@@ -37,6 +37,11 @@ class MftHunterTest(unittest.TestCase):
         self.assertNotIn(40, self.records)
         self.assertEqual(self.records[39].size, 9_000_000_000)
 
+    def test_short_name_is_kept_when_it_is_the_only_one(self):
+        rec = mh.parse_record(ms.record(50, [ms.fn("NOTES~1.TXT", 5, 5, [1] * 4, namespace=2)]), 50)
+        mh.slim_down(rec)
+        self.assertEqual(rec.best_name.name, "NOTES~1.TXT")
+
     def test_torn_record_is_counted_not_parsed(self):
         self.assertEqual(self.damaged, 1)
         self.assertNotIn(41, self.records)
@@ -46,6 +51,12 @@ class MftHunterTest(unittest.TestCase):
         self.assertEqual(raw[510:512], b"\x07\x00")
         rec = mh.parse_record(bytes(raw), 50)
         self.assertEqual(rec.streams[""][1], bytes(range(1, 256)) * 3)
+
+    def test_unused_data_is_not_kept_in_memory(self):
+        self.assertEqual([n.name for n in self.records[33].names], ["notes for monday.txt"])
+        self.assertEqual(self.records[33].streams[""], (8, b"bu"))
+        self.assertEqual(self.records[36].streams["payload"], (62, b"MZ"))
+        self.assertIn(b"HostUrl", self.records[35].streams["Zone.Identifier"][1])
 
     def test_expected_findings_and_nothing_else(self):
         self.assertEqual(set(self.rules), {
